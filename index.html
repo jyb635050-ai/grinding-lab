@@ -311,6 +311,7 @@ $('themeSeg').querySelectorAll('button').forEach(b => b.onclick = () => applyThe
 window.addEventListener('resize', () => { moveThumb(); const P = PAGES[page]; if (P && P.redraw) P.redraw(); });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { const P = PAGES[page]; if (P && P.redraw) P.redraw(); });
 
+let V3VIEW = { d: 0, th: null };   // 测试用：?vd= 镜头距离，?vth= 水平角
 // ═════════ 工序页 3D：用 6210 套圈模型的真实截面轮廓旋转成型，砂轮 / 油石 / 靠山 / 支撑头程序建模 ═════════
 // 单位：mm。套圈局部坐标：轴线 = Y，径向接触点在 +X；整台机器组绕 Z 转 90°，让工件轴线水平
 const PROF_IR = [[25.6,-10],[25,-9.4],[25,9.4],[25.6,10],[31.15,10],[31.75,9.4],[31.75,8.8],[29.95,8.8],[29.95,7.2],[31.75,7.2],[31.75,6.18],[31.7522,6.1783],[31.0315,5.7421],[30.3687,5.2222],[29.7734,4.6263],[29.2541,3.963],[28.8186,3.242],[28.473,2.4737],[28.2226,1.6694],[28.0708,0.8408],[28.02,0],[28.0708,-0.8408],[28.2226,-1.6694],[28.473,-2.4737],[28.8186,-3.242],[29.2541,-3.963],[29.7734,-4.6263],[30.3687,-5.2222],[31.0315,-5.7421],[31.7522,-6.1783],[31.75,-7.2],[29.95,-7.2],[29.95,-8.8],[31.75,-8.8],[31.75,-9.4],[31.15,-10]];
@@ -559,8 +560,8 @@ function mountV3(host, ringType, key) {
     const wg = new THREE.Group(); wg.position.set(G.rb + Rw + 0.15, 0, 0); wg.add(wheel); machine.add(wg);
     [-1, 1].forEach(s => { const f = new THREE.Mesh(new THREE.CylinderGeometry(195, 195, 10, 96), new THREE.MeshStandardMaterial({ color: 0xc23fa8, metalness: 0.5, roughness: 0.4 })); f.position.y = s * 11.5; wg.add(f); });
     const hubM = new THREE.Mesh(new THREE.CylinderGeometry(152, 152, 13, 96), flangeMat); wg.add(hubM);
-    const nut = new THREE.Mesh(hexNut(120, 22), new THREE.MeshStandardMaterial({ color: 0x9b2a2a, metalness: 0.6, roughness: 0.4 })); nut.position.y = -27; wg.add(nut);
-    const ax = new THREE.Mesh(new THREE.CylinderGeometry(70, 70, 400, 48), new THREE.MeshStandardMaterial({ color: 0x2a9a9a, metalness: 0.5, roughness: 0.35 })); ax.position.y = 210; wg.add(ax);
+    const nut = new THREE.Mesh(hexNut(120, 22), new THREE.MeshStandardMaterial({ color: 0x9b2a2a, metalness: 0.6, roughness: 0.4 })); nut.position.y = 27; wg.add(nut);   // 螺母在外端（朝镜头）
+    const ax = new THREE.Mesh(new THREE.CylinderGeometry(70, 70, 134, 48), new THREE.MeshStandardMaterial({ color: 0x2a9a9a, metalness: 0.5, roughness: 0.35 })); ax.position.y = -(16.5 + 67); wg.add(ax);   // 主轴从后面（机头一侧）伸进来，长度为原来的 1/3
     spin.push([wheel, 'y', -14]); chuck(); vKnifeSupports(G.rb);
     contact = new THREE.Vector3(G.rb, 0, 0); tangent = new THREE.Vector3(0, 0, 1);
     noz(new THREE.Vector3(G.rb + 22, 4, -48), new THREE.Vector3(G.rb + 1.5, 0, -7), 'main', L('主喷嘴：对准砂轮和工件的楔形入口', 'main nozzle: into the wheel-work entry wedge'));
@@ -568,7 +569,7 @@ function mountV3(host, ringType, key) {
       noz(rim.clone().addScaledVector(out, 40).add(new THREE.Vector3(0, 6, 0)), rim.clone().addScaledVector(out, 1), 'clean', L('砂轮清洗喷嘴（高压冲气孔）', 'wheel-cleaning nozzle (high pressure)')); }
     motion = t => { wg.position.x = G.rb + Rw + 0.15 + 1.6 * (0.5 + 0.5 * Math.cos(t * 1.4)); };
     addLabel(new THREE.Vector3(G.rb + 55, 0, 15), L('砂轮 Ø510 级 × 13（轮缘修成沟道圆弧）', 'wheel ~Ø510 × 13 (rim dressed to groove)'));
-    addLabel(new THREE.Vector3(G.rb + Rw - 150, -30, 0), L('法兰盘 + 螺母', 'flanges + nut'));
+    addLabel(new THREE.Vector3(G.rb + Rw - 150, 30, 0), L('法兰盘 + 螺母', 'flanges + nut'));
   } else if (key === 'groove') {
     // 大沟磨：砂轮在圈内压向左下方——正对着左边和下面两个支撑头之间，磨削力由两个支撑头一起抵住
     const Rw = 30, wheel = new THREE.Mesh(wheelGeom(Rw, 10, 10, 6.8, 6.0), wheelMat);
@@ -732,6 +733,7 @@ function mountV3(host, ringType, key) {
   const big = key === 'groove' && ringType === 'inner', og = key === 'groove' && ringType === 'outer';
   const sfv = key === 'sf', ft = key === 'face' && FACE_MODE === 'thru';
   const view = { th: big ? -0.28 : og ? -0.5 : key === 'od' ? 0.45 : ft ? 1.2 : key === 'face' ? 0.32 : sfv ? (ringType === 'inner' ? -0.95 : -1.3) : -0.85, ph: sfv && ringType === 'outer' ? 0.62 : big || og ? 0.42 : key === 'od' ? 0.22 : ft ? 0.22 : key === 'face' ? 0.3 : 0.38, d: sfv ? (ringType === 'inner' ? 300 : 300) : big ? 250 : og ? 220 : key === 'od' ? 1150 : ft ? 1050 : key === 'face' ? 1200 : 250, tgt: new THREE.Vector3(big ? 42 : og ? 22 : key === 'od' ? -80 : key === 'face' && !ft ? 60 : 0, sfv ? (ringType === 'inner' ? 18 : -24) : big ? 0 : key === 'od' ? 0 : ft ? -90 : key === 'face' ? 0 : 12, 0) };
+  if (V3VIEW.d) view.d = V3VIEW.d; if (V3VIEW.th != null) view.th = V3VIEW.th;   // 测试用：初始镜头
   const placeCam = () => { camera.position.set(view.tgt.x + view.d * Math.cos(view.ph) * Math.sin(view.th), view.tgt.y + view.d * Math.sin(view.ph), view.tgt.z + view.d * Math.cos(view.ph) * Math.cos(view.th)); camera.lookAt(view.tgt); };
   placeCam();
   const el = renderer.domElement; let drag = null;
@@ -2634,6 +2636,7 @@ PAGES.params = {
   if (q.get('xray')) V3XRAY = q.get('xray') === '1';   // 测试用：透视开关
   if (q.get('sup')) V3SUP = q.get('sup') === '1';   // 测试用：支撑开关
   if (q.get('zm')) ZM.v = +q.get('zm');
+  if (q.get('vd')) V3VIEW.d = +q.get('vd'); if (q.get('vth')) V3VIEW.th = +q.get('vth');   // 测试用：初始镜头
   if (q.get('cb')) { CB.ball = q.get('cb'); CB.dev = +(q.get('cbd') || 0); }   // 测试用：刮色球
   if (q.get('burn')) BURN.v = +q.get('burn');   // 测试用：烧伤滑块
   if (q.get('cyc')) { PC.t = +q.get('cyc'); PC.play = false; }   // 测试用：磨削循环停在某一时刻
